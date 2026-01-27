@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 import { Textarea } from "@/components/ui/textarea"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { RotateCcw } from "lucide-react"
 import { getDefaultPrompt } from "@/lib/store"
 
@@ -57,7 +58,8 @@ export function SettingsPanel({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="mt-8 space-y-8">
+        <ScrollArea className="h-[calc(100vh-120px)] mt-8 pr-4">
+          <div className="space-y-8">
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <Label className="text-foreground">Results per Search</Label>
@@ -103,7 +105,8 @@ export function SettingsPanel({
               research.
             </p>
           </div>
-        </div>
+          </div>
+        </ScrollArea>
       </SheetContent>
     </Sheet>
   )
