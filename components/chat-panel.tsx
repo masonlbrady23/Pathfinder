@@ -8,7 +8,7 @@ import { DefaultChatTransport } from "ai"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Send, Bot, User, Loader2 } from "lucide-react"
+import { Send, Bot, User, Loader2, AlertCircle, RotateCcw } from "lucide-react"
 import type { PersonDossier } from "@/lib/types"
 
 interface ChatPanelProps {
@@ -36,7 +36,7 @@ export function ChatPanel({ people }: ChatPanelProps) {
     2
   )
 
-  const { messages, sendMessage, status } = useChat({
+  const { messages, sendMessage, status, error, reload } = useChat({
     transport: new DefaultChatTransport({
       api: "/api/chat",
       body: { context },
@@ -44,6 +44,7 @@ export function ChatPanel({ people }: ChatPanelProps) {
   })
 
   const isLoading = status === "streaming" || status === "submitted"
+  const hasError = status === "error" || !!error
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -114,6 +115,27 @@ export function ChatPanel({ people }: ChatPanelProps) {
               </div>
               <div className="rounded-lg px-3 py-2 bg-secondary">
                 <Loader2 className="size-4 animate-spin text-muted-foreground" />
+              </div>
+            </div>
+          )}
+          {hasError && (
+            <div className="flex gap-3">
+              <div className="size-7 rounded-full bg-destructive/10 flex items-center justify-center flex-shrink-0">
+                <AlertCircle className="size-4 text-destructive" />
+              </div>
+              <div className="rounded-lg px-3 py-2 bg-destructive/10 text-destructive">
+                <p className="text-sm mb-2">
+                  {error?.message || "Something went wrong. Please try again."}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => reload()}
+                  className="text-xs"
+                >
+                  <RotateCcw className="size-3 mr-1" />
+                  Retry
+                </Button>
               </div>
             </div>
           )}

@@ -1,7 +1,8 @@
-import { generateText, Output } from "ai"
+import { anthropic } from "@ai-sdk/anthropic"
+import { generateText } from "ai"
 import { z } from "zod"
 
-export const maxDuration = 60
+export const maxDuration = 120
 
 const PersonSchema = z.object({
   name: z.string(),
@@ -45,23 +46,83 @@ const PersonSchema = z.object({
 })
 
 export async function POST(req: Request) {
-  const { prompt, additionalCriteria, count } = await req.json()
+  try {
+    const body = await req.json()
+    const { prompt, additionalCriteria, count } = body
 
-  const fullPrompt = `${prompt}
+    if (!prompt || typeof count !== "number" || count < 1 || count > 20) {
+      return Response.json(
+        { error: "Invalid request: prompt required, count must be 1-20" },
+        { status: 400 }
+      )
+    }
+
+    const fullPrompt = `${prompt}
 
 ${additionalCriteria ? `Additional search criteria: ${additionalCriteria}` : ""}
 
-Generate exactly ${count} unique people that match the criteria. Make them realistic but fictional for demonstration purposes. Each person should have a complete dossier with all required fields filled in thoughtfully.`
+IMPORTANT: Use web search to find ${count} REAL professionals that match the criteria. Search LinkedIn, company websites, news articles, and professional publications to find actual people. Do not make up fictional people.
 
-  const result = await generateText({
-    model: "openai/gpt-4o-mini",
-    prompt: fullPrompt,
-    output: Output.object({
-      schema: z.object({
-        people: z.array(PersonSchema),
+For each person found, create a complete dossier with all required fields. Base all information on what you find through web search. Mark any information you couldn't verify in the unverifiedItems field.
+
+Return the results as a JSON object with a "people" array containing exactly ${count} person objects.`
+
+    const result = await generateText({
+      model: anthropic("claude-sonnet-4-20250514", {
+        cacheControl: true,
       }),
-    }),
-  })
+      prompt: fullPrompt,
+      tools: {
+        web_search: anthropic.tools.webSearch_20250305({
+          maxUses: 10,
+        }),
+      },
+      maxSteps: 15,
+    })
 
-  return Response.json({ people: result.output?.people || [] })
+    // Parse the response to extract the people array
+    const textContent = result.text
+
+    // Try to extract JSON from the response
+    let people = []
+    try {
+      // Look for JSON in the response
+      const jsonMatch = textContent.match(/\{[\s\S]*"people"[\s\S]*\}/)
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0])
+        people = parsed.people || []
+      }
+    } catch (parseError) {
+      console.error("Failed to parse response:", parseError)
+      // Try to extract any JSON array
+      const arrayMatch = textContent.match(/\[[\s\S]*\]/)
+      if (arrayMatch) {
+        try {
+          people = JSON.parse(arrayMatch[0])
+        } catch {
+          // Could not parse
+        }
+      }
+    }
+
+    // Validate each person against the schema
+    const validatedPeople = people
+      .map((person: unknown) => {
+        try {
+          return PersonSchema.parse(person)
+        } catch {
+          return null
+        }
+      })
+      .filter(Boolean)
+
+    return Response.json({ people: validatedPeople })
+  } catch (error) {
+    console.error("Find people error:", error)
+    const message = error instanceof Error ? error.message : "Unknown error"
+    return Response.json(
+      { error: `Failed to find people: ${message}` },
+      { status: 500 }
+    )
+  }
 }

@@ -436,9 +436,22 @@ export function getInitialState(): AppState {
     }
   }
 
-  // Clear any existing storage to show sample data
-  localStorage.removeItem(STORAGE_KEY)
-  
+  // Load from localStorage if data exists
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (stored) {
+      const parsed = JSON.parse(stored)
+      return {
+        people: parsed.people || [],
+        settings: parsed.settings || DEFAULT_SETTINGS,
+        isSearching: false,
+      }
+    }
+  } catch (e) {
+    console.error("Failed to load from localStorage:", e)
+  }
+
+  // Return sample data for first-time users
   return {
     people: SAMPLE_PEOPLE,
     settings: DEFAULT_SETTINGS,
@@ -482,4 +495,23 @@ export function deletePerson(people: PersonDossier[], id: string): PersonDossier
 
 export function getDefaultPrompt(): string {
   return DEFAULT_PROMPT
+}
+
+export function findDuplicates(
+  people: PersonDossier[],
+  newPerson: { name: string; company: string; linkedInUrl?: string }
+): PersonDossier[] {
+  return people.filter((p) => {
+    // Exact LinkedIn URL match
+    if (newPerson.linkedInUrl && p.linkedInUrl) {
+      const normalizeUrl = (url: string) => url.toLowerCase().replace(/\/$/, "")
+      if (normalizeUrl(p.linkedInUrl) === normalizeUrl(newPerson.linkedInUrl)) {
+        return true
+      }
+    }
+    // Name + company match (case insensitive)
+    const nameMatch = p.name.toLowerCase().trim() === newPerson.name.toLowerCase().trim()
+    const companyMatch = p.company.toLowerCase().trim() === newPerson.company.toLowerCase().trim()
+    return nameMatch && companyMatch
+  })
 }

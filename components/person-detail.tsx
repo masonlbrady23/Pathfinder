@@ -477,6 +477,7 @@ export function PersonDetail({
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent showCloseButton={false} className="p-0 bg-card border-border max-w-4xl h-[90vh]">
+        <DialogTitle className="sr-only">{person.name} - Profile Details</DialogTitle>
         {headerContent}
         {mainContent}
       </DialogContent>

@@ -8,14 +8,17 @@ import {
   addPerson,
   updatePerson,
   deletePerson,
+  findDuplicates,
 } from "@/lib/store"
+import { toast } from "sonner"
 import { PersonCard } from "@/components/person-card"
 import { PersonDetail } from "@/components/person-detail"
 import { SettingsPanel } from "@/components/settings-panel"
 import { ChatPanel } from "@/components/chat-panel"
 import { FindPeopleDialog } from "@/components/find-people-dialog"
+import { ImportLinkedInDialog } from "@/components/import-linkedin-dialog"
 import { EmptyState } from "@/components/empty-state"
-import { Compass, Filter, ArrowUpDown, UserPlus, MessageSquare, X, Settings } from "lucide-react"
+import { Compass, Filter, ArrowUpDown, UserPlus, MessageSquare, X, Settings, Linkedin } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
@@ -32,6 +35,7 @@ export default function HomePage() {
   const [selectedPerson, setSelectedPerson] = useState<PersonDossier | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [findPeopleOpen, setFindPeopleOpen] = useState(false)
+  const [importLinkedInOpen, setImportLinkedInOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [filter, setFilter] = useState<FilterOption>("all")
   const [sort, setSort] = useState<SortOption>("date")
@@ -85,24 +89,102 @@ export default function HomePage() {
             count,
           }),
         })
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}))
+          throw new Error(errorData.error || `Request failed with status ${response.status}`)
+        }
+
         const data = await response.json()
-        if (data.people && data.people.length > 0) {
-          setState((prev) => ({
-            ...prev,
-            people: data.people.reduce(
-              (acc: PersonDossier[], person: Omit<PersonDossier, "id" | "createdAt" | "status">) =>
-                addPerson(acc, person),
-              prev.people
-            ),
-          }))
+
+        if (!data.people || data.people.length === 0) {
+          toast.warning("No people found matching your criteria. Try adjusting your search.")
+          return
+        }
+
+        // Check for duplicates and filter them out
+        let addedCount = 0
+        let duplicateCount = 0
+
+        setState((prev) => {
+          let updatedPeople = [...prev.people]
+
+          for (const person of data.people) {
+            const duplicates = findDuplicates(updatedPeople, person)
+            if (duplicates.length > 0) {
+              duplicateCount++
+              console.log(`Skipping duplicate: ${person.name} at ${person.company}`)
+            } else {
+              updatedPeople = addPerson(updatedPeople, person)
+              addedCount++
+            }
+          }
+
+          return { ...prev, people: updatedPeople }
+        })
+
+        if (addedCount > 0) {
+          toast.success(`Added ${addedCount} new ${addedCount === 1 ? "person" : "people"} to your research`)
+        }
+        if (duplicateCount > 0) {
+          toast.info(`Skipped ${duplicateCount} duplicate ${duplicateCount === 1 ? "person" : "people"}`)
         }
       } catch (error) {
         console.error("Failed to find people:", error)
+        const message = error instanceof Error ? error.message : "An unexpected error occurred"
+        toast.error(`Failed to find people: ${message}`)
       } finally {
         setState((prev) => ({ ...prev, isSearching: false }))
       }
     },
     [state.settings.prompt]
+  )
+
+  const handleImportLinkedIn = useCallback(
+    async (linkedInUrl: string, notes?: string) => {
+      setState((prev) => ({ ...prev, isSearching: true }))
+      try {
+        const response = await fetch("/api/import-linkedin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ linkedInUrl, notes }),
+        })
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}))
+          throw new Error(errorData.error || `Request failed with status ${response.status}`)
+        }
+
+        const data = await response.json()
+
+        if (!data.person) {
+          toast.warning("Could not find information for this profile. Try a different URL.")
+          return
+        }
+
+        // Check for duplicates
+        const duplicates = findDuplicates(state.people, data.person)
+        if (duplicates.length > 0) {
+          toast.info(`${data.person.name} is already in your research list.`)
+          return
+        }
+
+        setState((prev) => ({
+          ...prev,
+          people: addPerson(prev.people, data.person),
+        }))
+
+        toast.success(`Added ${data.person.name} to your research`)
+      } catch (error) {
+        console.error("Failed to import LinkedIn profile:", error)
+        const message = error instanceof Error ? error.message : "An unexpected error occurred"
+        toast.error(`Failed to import profile: ${message}`)
+        throw error
+      } finally {
+        setState((prev) => ({ ...prev, isSearching: false }))
+      }
+    },
+    [state.people]
   )
 
   const filteredPeople = (
@@ -161,6 +243,15 @@ export default function HomePage() {
           >
             <UserPlus className="size-4 mr-2" />
             Find More People
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => setImportLinkedInOpen(true)}
+            disabled={state.isSearching}
+            className="border-border bg-transparent"
+          >
+            <Linkedin className="size-4 mr-2" />
+            Import LinkedIn
           </Button>
           <Button
             variant="outline"
@@ -240,6 +331,7 @@ export default function HomePage() {
                 key={person.id}
                 person={person}
                 onClick={() => setSelectedPerson(person)}
+                onDelete={handleDeletePerson}
               />
             ))}
           </div>
@@ -271,6 +363,12 @@ export default function HomePage() {
         onClose={() => setFindPeopleOpen(false)}
         prompt={state.settings.prompt}
         onFind={handleFindPeople}
+      />
+
+      <ImportLinkedInDialog
+        open={importLinkedInOpen}
+        onClose={() => setImportLinkedInOpen(false)}
+        onImport={handleImportLinkedIn}
       />
 
       {/* Chat Panel Slide-out */}
