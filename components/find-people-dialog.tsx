@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Loader2, UserPlus, Sparkles } from "lucide-react"
+import { UserPlus, Sparkles } from "lucide-react"
 
 interface FindPeopleDialogProps {
   open: boolean
@@ -30,17 +30,14 @@ export function FindPeopleDialog({
 }: FindPeopleDialogProps) {
   const [additionalCriteria, setAdditionalCriteria] = useState("")
   const [count, setCount] = useState(5)
-  const [isSearching, setIsSearching] = useState(false)
 
-  const handleFind = async () => {
-    setIsSearching(true)
-    try {
-      await onFind(additionalCriteria, count)
-      setAdditionalCriteria("")
-      onClose()
-    } finally {
-      setIsSearching(false)
-    }
+  const handleFind = () => {
+    // Close dialog immediately, search runs in background
+    const criteria = additionalCriteria
+    setAdditionalCriteria("")
+    onClose()
+    // Fire and forget - don't await
+    onFind(criteria, count)
   }
 
   return (
@@ -113,27 +110,16 @@ export function FindPeopleDialog({
           <Button
             variant="outline"
             onClick={onClose}
-            disabled={isSearching}
             className="border-border bg-transparent"
           >
             Cancel
           </Button>
           <Button
             onClick={handleFind}
-            disabled={isSearching}
             className="bg-primary hover:bg-primary/90 text-primary-foreground"
           >
-            {isSearching ? (
-              <>
-                <Loader2 className="size-4 mr-2 animate-spin" />
-                Searching...
-              </>
-            ) : (
-              <>
-                <Sparkles className="size-4 mr-2" />
-                Find {count} {count === 1 ? "Person" : "People"}
-              </>
-            )}
+            <Sparkles className="size-4 mr-2" />
+            Find {count} {count === 1 ? "Person" : "People"}
           </Button>
         </div>
       </DialogContent>

@@ -1,23 +1,54 @@
 "use client"
 
+import { useState } from "react"
 import type { PersonDossier } from "@/lib/types"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Building2, MapPin, Link2, ArrowUpRight, Trash2 } from "lucide-react"
+import { Building2, MapPin, Link2, ArrowUpRight, Trash2, Linkedin } from "lucide-react"
 
 interface PersonCardProps {
-  person: PersonDossier
+  person: PersonDossier & { enrichmentStatus?: string }
   onClick: () => void
   onDelete?: (id: string) => void
 }
 
 export function PersonCard({ person, onClick, onDelete }: PersonCardProps) {
+  const [isEnriching, setIsEnriching] = useState(false)
+
+  // Check if this card has been enriched with LinkedIn data
+  const isEnriched = person.enrichmentStatus === "enriched"
+
   const handleDelete = (e: React.MouseEvent) => {
     e.stopPropagation()
     if (onDelete && confirm(`Delete ${person.name}?`)) {
       onDelete(person.id)
     }
+  }
+
+  const handleLinkedInEnhance = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setIsEnriching(true)
+
+    // Check if we have a LinkedIn URL that looks valid
+    const linkedInUrl = person.linkedInUrl
+    const isValidUrl = linkedInUrl &&
+      linkedInUrl.includes('linkedin.com/in/') &&
+      !linkedInUrl.includes('search') &&
+      linkedInUrl !== 'Unknown'
+
+    let urlToOpen: string
+    if (isValidUrl) {
+      // Try the provided URL - note: Perplexity guesses these, may not always work
+      urlToOpen = linkedInUrl
+    } else {
+      // Fall back to LinkedIn People Search
+      const searchQuery = `${person.name} ${person.company}`.trim()
+      urlToOpen = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(searchQuery)}`
+    }
+
+    window.open(urlToOpen, "_blank")
+    setTimeout(() => setIsEnriching(false), 3000)
   }
   const confidenceColors = {
     High: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
@@ -50,12 +81,27 @@ export function PersonCard({ person, onClick, onDelete }: PersonCardProps) {
           <p className="text-sm text-muted-foreground truncate">{person.role}</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <Badge
-            variant="outline"
-            className={`text-xs ${confidenceColors[person.confidenceLevel]}`}
-          >
-            {person.confidenceLevel}
-          </Badge>
+          {isEnriched ? (
+            <Badge variant="outline" className="text-xs bg-emerald-500/20 text-emerald-400 border-emerald-500/30">
+              Verified
+            </Badge>
+          ) : (
+            <>
+              <Badge variant="outline" className="text-xs bg-orange-500/20 text-orange-400 border-orange-500/30">
+                Unverified
+              </Badge>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleLinkedInEnhance}
+                disabled={isEnriching}
+                className="h-7 text-xs border-blue-500/50 text-blue-400 hover:bg-blue-500/10"
+              >
+                <Linkedin className="size-3 mr-1" />
+                {isEnriching ? "Opening..." : "Verify"}
+              </Button>
+            </>
+          )}
           {onDelete && (
             <Button
               variant="ghost"

@@ -59,9 +59,11 @@ export function PersonDetail({
   if (!person) return null
 
   const copyEmail = () => {
-    navigator.clipboard.writeText(person.outreachEmail.body)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    if (person.outreachEmail?.body) {
+      navigator.clipboard.writeText(person.outreachEmail.body)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    }
   }
 
   const handleStatusChange = (status: PersonDossier["status"]) => {
@@ -153,6 +155,7 @@ export function PersonDetail({
           <TabsList className="mb-6 bg-secondary">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="trajectory">Career</TabsTrigger>
+            <TabsTrigger value="news">AI News</TabsTrigger>
             <TabsTrigger value="questions">Questions</TabsTrigger>
             <TabsTrigger value="email">Outreach</TabsTrigger>
             <TabsTrigger value="status">Status</TabsTrigger>
@@ -165,38 +168,139 @@ export function PersonDetail({
               </p>
             </Section>
 
-            <Section title="Relevance to Your Path">
-              <div className="space-y-4">
-                <div>
-                  <h4 className="text-sm font-medium text-foreground mb-1">
-                    Similarities
-                  </h4>
-                  <p className="text-sm text-muted-foreground">
-                    {person.relevanceToPath.similarities}
-                  </p>
+            {person.relevanceToPath && (
+              <Section title="Relevance to Your Path">
+                <div className="space-y-4">
+                  <div>
+                    <h4 className="text-sm font-medium text-foreground mb-1">
+                      Similarities
+                    </h4>
+                    <p className="text-sm text-muted-foreground">
+                      {person.relevanceToPath.similarities || "Not available"}
+                    </p>
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-medium text-foreground mb-1">
+                      Valuable Differences
+                    </h4>
+                    <p className="text-sm text-muted-foreground">
+                      {person.relevanceToPath.differences || "Not available"}
+                    </p>
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-medium text-foreground mb-1">
+                      What You Can Learn
+                    </h4>
+                    <p className="text-sm text-muted-foreground">
+                      {person.relevanceToPath.uniqueLearnings || "Not available"}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="text-sm font-medium text-foreground mb-1">
-                    Valuable Differences
-                  </h4>
-                  <p className="text-sm text-muted-foreground">
-                    {person.relevanceToPath.differences}
-                  </p>
-                </div>
-                <div>
-                  <h4 className="text-sm font-medium text-foreground mb-1">
-                    What You Can Learn
-                  </h4>
-                  <p className="text-sm text-muted-foreground">
-                    {person.relevanceToPath.uniqueLearnings}
-                  </p>
-                </div>
-              </div>
-            </Section>
+              </Section>
+            )}
 
+            {person.potentialTensions?.length > 0 && (
+              <Section title="Potential Points of Tension">
+                <ul className="space-y-1">
+                  {person.potentialTensions.map((tension, i) => (
+                    <li
+                      key={i}
+                      className="text-sm text-muted-foreground flex items-start gap-2"
+                    >
+                      <span className="text-amber-400 mt-1.5 text-xs">!</span>
+                      {tension}
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+
+            {person.whatICanOffer?.length > 0 && (
+              <Section title="What You Can Offer Them">
+                <ul className="space-y-1">
+                  {person.whatICanOffer.map((offer, i) => (
+                    <li
+                      key={i}
+                      className="text-sm text-muted-foreground flex items-start gap-2"
+                    >
+                      <span className="text-emerald-400 mt-1.5 text-xs">+</span>
+                      {offer}
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+          </TabsContent>
+
+          <TabsContent value="trajectory" className="space-y-6">
+            {person.careerTrajectory && (
+              <Section title="Career Trajectory">
+                <div className="space-y-6">
+                  <TrajectoryStep
+                    label="Starting Point"
+                    content={person.careerTrajectory.startingPoint || "Not available"}
+                    step={1}
+                  />
+                  <TrajectoryStep
+                    label="Transition Moment"
+                    content={person.careerTrajectory.transitionMoment || "Not available"}
+                    step={2}
+                  />
+                  <TrajectoryStep
+                    label="Current State"
+                    content={person.careerTrajectory.currentState || "Not available"}
+                    step={3}
+                  />
+                  <TrajectoryStep
+                    label="Pattern"
+                    content={person.careerTrajectory.pattern || "Not available"}
+                    step={4}
+                  />
+                </div>
+              </Section>
+            )}
+
+            {(person.sources?.length > 0 || person.unverifiedItems?.length > 0) && (
+              <Section title="Sources & Verification">
+                {person.sources?.length > 0 && (
+                  <div className="space-y-2">
+                    {person.sources.map((source, i) => (
+                      <div
+                        key={i}
+                        className="text-sm flex items-start gap-2"
+                      >
+                        <span className="font-medium text-foreground min-w-[80px]">
+                          {source.source}:
+                        </span>
+                        <span className="text-muted-foreground">
+                          {source.info}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {person.unverifiedItems?.length > 0 && (
+                  <div className="mt-4 p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+                    <h4 className="text-sm font-medium text-amber-400 mb-2">
+                      Unverified Items
+                    </h4>
+                    <ul className="space-y-1">
+                      {person.unverifiedItems.map((item, i) => (
+                        <li key={i} className="text-sm text-amber-300/80">
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </Section>
+            )}
+          </TabsContent>
+
+          <TabsContent value="news" className="space-y-6">
             <Section title="Recent News & Conversation Hooks">
               <div className="space-y-2">
-                {person.recentNews.length > 0 ? (
+                {person.recentNews?.length > 0 ? (
                   person.recentNews.map((news, i) => (
                     <div
                       key={i}
@@ -211,7 +315,7 @@ export function PersonDetail({
                   </p>
                 )}
               </div>
-              {person.conversationHooks.length > 0 && (
+              {person.conversationHooks?.length > 0 && (
                 <div className="mt-4">
                   <h4 className="text-sm font-medium text-foreground mb-2">
                     Conversation Hooks
@@ -224,93 +328,6 @@ export function PersonDetail({
                       >
                         <span className="text-primary mt-1.5 text-xs">-</span>
                         {hook}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </Section>
-
-            <Section title="Potential Points of Tension">
-              <ul className="space-y-1">
-                {person.potentialTensions.map((tension, i) => (
-                  <li
-                    key={i}
-                    className="text-sm text-muted-foreground flex items-start gap-2"
-                  >
-                    <span className="text-amber-400 mt-1.5 text-xs">!</span>
-                    {tension}
-                  </li>
-                ))}
-              </ul>
-            </Section>
-
-            <Section title="What You Can Offer Them">
-              <ul className="space-y-1">
-                {person.whatICanOffer.map((offer, i) => (
-                  <li
-                    key={i}
-                    className="text-sm text-muted-foreground flex items-start gap-2"
-                  >
-                    <span className="text-emerald-400 mt-1.5 text-xs">+</span>
-                    {offer}
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          </TabsContent>
-
-          <TabsContent value="trajectory" className="space-y-6">
-            <Section title="Career Trajectory">
-              <div className="space-y-6">
-                <TrajectoryStep
-                  label="Starting Point"
-                  content={person.careerTrajectory.startingPoint}
-                  step={1}
-                />
-                <TrajectoryStep
-                  label="Transition Moment"
-                  content={person.careerTrajectory.transitionMoment}
-                  step={2}
-                />
-                <TrajectoryStep
-                  label="Current State"
-                  content={person.careerTrajectory.currentState}
-                  step={3}
-                />
-                <TrajectoryStep
-                  label="Pattern"
-                  content={person.careerTrajectory.pattern}
-                  step={4}
-                />
-              </div>
-            </Section>
-
-            <Section title="Sources & Verification">
-              <div className="space-y-2">
-                {person.sources.map((source, i) => (
-                  <div
-                    key={i}
-                    className="text-sm flex items-start gap-2"
-                  >
-                    <span className="font-medium text-foreground min-w-[80px]">
-                      {source.source}:
-                    </span>
-                    <span className="text-muted-foreground">
-                      {source.info}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              {person.unverifiedItems.length > 0 && (
-                <div className="mt-4 p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg">
-                  <h4 className="text-sm font-medium text-amber-400 mb-2">
-                    Unverified Items
-                  </h4>
-                  <ul className="space-y-1">
-                    {person.unverifiedItems.map((item, i) => (
-                      <li key={i} className="text-sm text-amber-300/80">
-                        {item}
                       </li>
                     ))}
                   </ul>
@@ -348,48 +365,56 @@ export function PersonDetail({
 
           <TabsContent value="email" className="space-y-6">
             <Section title="Outreach Email">
-              <div className="space-y-4">
-                <div>
-                  <h4 className="text-sm font-medium text-foreground mb-2">
-                    Subject Line
-                  </h4>
-                  <div className="p-3 bg-secondary rounded-lg border border-border">
-                    <p className="text-sm text-foreground font-medium">
-                      {person.outreachEmail.subjectLine}
-                    </p>
-                  </div>
-                </div>
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <h4 className="text-sm font-medium text-foreground">
-                      Email Body
+              {person.outreachEmail ? (
+                <div className="space-y-4">
+                  <div>
+                    <h4 className="text-sm font-medium text-foreground mb-2">
+                      Subject Line
                     </h4>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={copyEmail}
-                      className="text-muted-foreground hover:text-foreground"
-                    >
-                      {copied ? (
-                        <>
-                          <Check className="size-3.5 mr-1.5" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="size-3.5 mr-1.5" />
-                          Copy
-                        </>
-                      )}
-                    </Button>
+                    <div className="p-3 bg-secondary rounded-lg border border-border">
+                      <p className="text-sm text-foreground font-medium">
+                        {person.outreachEmail.subjectLine || "No subject line"}
+                      </p>
+                    </div>
                   </div>
-                  <div className="p-4 bg-secondary rounded-lg border border-border">
-                    <pre className="text-sm text-foreground whitespace-pre-wrap font-sans leading-relaxed">
-                      {person.outreachEmail.body}
-                    </pre>
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <h4 className="text-sm font-medium text-foreground">
+                        Email Body
+                      </h4>
+                      {person.outreachEmail.body && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={copyEmail}
+                          className="text-muted-foreground hover:text-foreground"
+                        >
+                          {copied ? (
+                            <>
+                              <Check className="size-3.5 mr-1.5" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="size-3.5 mr-1.5" />
+                              Copy
+                            </>
+                          )}
+                        </Button>
+                      )}
+                    </div>
+                    <div className="p-4 bg-secondary rounded-lg border border-border">
+                      <pre className="text-sm text-foreground whitespace-pre-wrap font-sans leading-relaxed">
+                        {person.outreachEmail.body || "No email body generated"}
+                      </pre>
+                    </div>
                   </div>
                 </div>
-              </div>
+              ) : (
+                <p className="text-sm text-muted-foreground italic">
+                  No outreach email generated yet
+                </p>
+              )}
             </Section>
           </TabsContent>
 
@@ -532,8 +557,11 @@ function QuestionSection({
   questions,
 }: {
   title: string
-  questions: string[]
+  questions?: string[]
 }) {
+  if (!questions || questions.length === 0) {
+    return null
+  }
   return (
     <Section title={title}>
       <ul className="space-y-2">
